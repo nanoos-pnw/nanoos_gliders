@@ -94,6 +94,68 @@ def extract_latest_deployment(glider_id, glider_info, gliderplot_info, deploymen
 # In[ ]:
 
 
+def rename_deployment_folder(transect_dir, old_id, new_id, new_label):
+
+    """
+    Rename a deployment folder (e.g., '2026_Aug_Ongoing' -> '2026_August_2026_Dec')
+    and update the deployment ID/label stored in the jsons inside it:
+      - deployment_info.json: 'id', 'label', and each section's 'deployment_id'
+      - <section>/section_info.json: 'deployment_id'
+      - <section>/scientific_data/*_data.json: 'deployment_id'
+
+    Inputs: transect_dir, old_id, new_id, new_label
+    """
+
+    old_dir = os.path.join(transect_dir, old_id)
+    new_dir = os.path.join(transect_dir, new_id)
+
+    # If a folder already exists under the new name (e.g., left over from an
+    # earlier partial run), replace it with the folder being renamed
+    if os.path.exists(new_dir):
+        print('   Folder ' + new_dir + ' already exists; replacing it with ' + old_dir)
+        shutil.rmtree(new_dir)
+    print('   Renaming deployment folder: ' + old_id + ' -> ' + new_id)
+    shutil.move(old_dir, new_dir)
+
+    # Update deployment_info.json
+    deploy_json = os.path.join(new_dir, 'deployment_info.json')
+    if os.path.exists(deploy_json):
+        with open(deploy_json, "r") as deploy_file:
+            deploy_info = json.load(deploy_file)
+        deploy_info['id'] = new_id
+        deploy_info['label'] = new_label
+        for section in deploy_info.get('sections', []):
+            if 'deployment_id' in section:
+                section['deployment_id'] = new_id
+        with open(deploy_json, "w") as deploy_file:
+            json.dump(deploy_info, deploy_file, indent=4)
+    else:
+        print('   No deployment_info.json found in ' + new_dir)
+
+    # Update the section_info.json and section data jsons
+    for section_name in os.listdir(new_dir):
+        section_dir = os.path.join(new_dir, section_name)
+        if not os.path.isdir(section_dir):
+            continue
+        json_files = [os.path.join(section_dir, 'section_info.json')]
+        data_dir = os.path.join(section_dir, 'scientific_data')
+        if os.path.isdir(data_dir):
+            json_files += [os.path.join(data_dir, ff) for ff in os.listdir(data_dir)
+                           if ff.endswith('.json')]
+        for json_file in json_files:
+            if not os.path.exists(json_file):
+                continue
+            with open(json_file, "r") as read_file:
+                json_data = json.load(read_file)
+            if 'deployment_id' in json_data:
+                json_data['deployment_id'] = new_id
+                with open(json_file, "w") as write_file:
+                    json.dump(json_data, write_file, indent=4)
+
+
+# In[ ]:
+
+
 def check_glider_deployment_order(transect_id):
     
     """
@@ -136,18 +198,11 @@ def check_glider_deployment_order(transect_id):
                                                                                gl_deploy[sortinds[ii]]['dataset_id'], 
                                                                                deployment_active=False)
             if os.path.exists(os.path.join(transect_dir,gl_deploy[sortinds[ii]]['id'])):
-                # Rename the folder containing the data
-                shutil.rmtree(os.path.join(transect_dir,gl_deploy[sortinds[ii]]['id']))
-                
-                # Re-write the json with the updated deployment labels
-                deploy_json = 'deployment_info.json'
-                with open(os.path.join(transect_dir, deployment_id, deploy_json), "r") as deploy_file:
-                    deploy_info = json.load(deploy_file)
-                deploy_info['id'] = deployment_id
-                deploy_info['label'] = deployment_label
-                with open(os.path.join(transect_dir, deployment_id, deploy_json), "w") as deploy_file:
-                    json.dump(deploy_info, deploy_file, indent=4)
-                    
+                # Rename the folder containing the data, and update the
+                # deployment ID/label stored in the jsons inside it
+                rename_deployment_folder(transect_dir, gl_deploy[sortinds[ii]]['id'],
+                                         deployment_id, deployment_label)
+
             # Update the glider info json with the correct deployment labels
             matchind = np.where([plot_dep['id'] == gl_deploy[sortinds[ii]]['id'] 
                                  for plot_dep in glplot_deploy])[0][0]
