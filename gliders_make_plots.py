@@ -2144,7 +2144,7 @@ def main():
         with open(os.path.join(infodir, 'user_info.json'), 'r') as infofile:
             user_info = json.load(infofile)
         gliders_gen.send_emailreport(msgtxt=error_msg, subj=error_sbj,
-                                     fromaddr=user_info['email_fromaddr'], toaddr="setht1@uw.edu",
+                                     fromaddr=user_info['email_fromaddr'], toaddr=user_info.get('email_toaddr', user_info['email_fromaddr']),
                                      login=user_info['email_login'],
                                      passwd=user_info['email_passwd'])
         sys.exit(2)
@@ -2156,7 +2156,7 @@ def main():
         with open(os.path.join(infodir, 'user_info.json'), 'r') as infofile:
             user_info = json.load(infofile)
         gliders_gen.send_emailreport(msgtxt=error_msg, subj=error_sbj,
-                                     fromaddr=user_info['email_fromaddr'], toaddr="setht1@uw.edu",
+                                     fromaddr=user_info['email_fromaddr'], toaddr=user_info.get('email_toaddr', user_info['email_fromaddr']),
                                      login=user_info['email_login'],
                                      passwd=user_info['email_passwd'])
         

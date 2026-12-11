@@ -354,7 +354,9 @@ def update_glider_dataset_jsons(transect_id, glider_id,
     # Step through all of the datasets to make and/or update 
     # (i.e., add a new one or change an existing one to 
     #        a delayed-product)
-    # for a given glider ID in a given transect
+    # for a given glider ID in a given transect.
+    # Returns a list of the new deployments that were added.
+    added_deployments = []
     for ii in range(0, len(datasets_to_make)):
 
         gliders_gen.load_erddap_glider_metadata(transect_id, datasets_to_make[ii])
@@ -439,6 +441,58 @@ def update_glider_dataset_jsons(transect_id, glider_id,
                         for key in ['dac_variables', 'variables_label', 'variables_id',
                                     'variables_units', 'variables_limits']:
                             new_plotdeployment[key] = dataset_params[key]
+
+            added_deployments.append({'dataset_id': datasets_to_make[ii],
+                                      'deployment_id': dataset_params['deployment_id'],
+                                      'deployment_label': dataset_params['deployment_label'],
+                                      'start_time': dataset_params['datetime_start'],
+                                      'end_time': metadata['datetime_latest'],
+                                      'deployment_active': dataset_params['deployment_active']})
+
+    return added_deployments
+
+
+# In[ ]:
+
+
+def send_new_deployment_email(transect_id, added_deployments):
+
+    """
+    Email the report recipient ('email_toaddr' in user_info.json, the same
+    recipient as the error reports) a list of
+    the new deployments added to a transect. A failure to send is printed,
+    but does not stop the processing.
+
+    Inputs: transect_id, added_deployments (list of dicts from update_glider_dataset_jsons)
+    """
+
+    msg_lines = [str(len(added_deployments)) + ' new deployment(s) added to transect ' +
+                 transect_id + ':', '']
+    for deployment in added_deployments:
+        msg_lines += ['Deployment ID: ' + deployment['deployment_id'],
+                      'Label:         ' + deployment['deployment_label'],
+                      'Dataset ID:    ' + deployment['dataset_id'],
+                      'Active:        ' + str(deployment['deployment_active']),
+                      'Data:          ' + deployment['start_time'] + ' to ' + deployment['end_time'],
+                      'ERDDAP:        https://gliders.ioos.us/erddap/tabledap/' +
+                      deployment['dataset_id'] + '.html',
+                      '']
+    msg_lines += ['The plots for the new deployment(s) will be made on the next plotting run.',
+                  'Please check the plot settings and section breaks once they are made.']
+    msg_sbj = 'NVS Gliders New Deployment for Transect ' + transect_id
+
+    try:
+        __, infodir, __ = gliders_gen.get_pathdirs()
+        with open(os.path.join(infodir, 'user_info.json'), 'r') as infofile:
+            user_info = json.load(infofile)
+        gliders_gen.send_emailreport(msgtxt='\n'.join(msg_lines), subj=msg_sbj,
+                                     fromaddr=user_info['email_fromaddr'], toaddr=user_info.get('email_toaddr', user_info['email_fromaddr']),
+                                     login=user_info['email_login'],
+                                     passwd=user_info['email_passwd'])
+        print('   Sent new deployment email to ' +
+              user_info.get('email_toaddr', user_info['email_fromaddr']))
+    except Exception as err:
+        print('   Could not send the new deployment email: ' + str(err))
 
 
 # In[ ]:
@@ -592,6 +646,7 @@ def check_transect_deployments(transect_id):
     # added, or an existing deployment updated
     # to a delayed product
     update_jsonflag = False
+    added_deployments = []
     for ind in range(0,len(glider_ids)):
         glider_id = glider_ids[ind]
         print('   Checking deployments to add/update status for glider:',glider_id)
@@ -651,7 +706,7 @@ def check_transect_deployments(transect_id):
         print('      # of datasets to make new/update to delayed-product:',len(datasets_to_make))
         if len(datasets_to_make) > 0:
             update_jsonflag = True
-            update_glider_dataset_jsons(transect_id, glider_id, 
+            added_deployments += update_glider_dataset_jsons(transect_id, glider_id, 
                                         glider_info, gliderplot_info, 
                                         glider_obj, gliderplot_obj,
                                         glider_datasets, dataset_dates, dataset_ids,
@@ -860,6 +915,10 @@ def check_transect_deployments(transect_id):
         gliders_gen.copyfile_func(src, dst)
         del src, dst
         gliders_gen.save_glider_info_all(transect_id, glider_obj, gliderplot_obj)
+
+        # Send an email listing any new deployments, now that they are saved
+        if len(added_deployments) > 0:
+            send_new_deployment_email(transect_id, added_deployments)
     else:
         print('All gliders checked. No changes found. Glider jsons not changed.')
     
@@ -940,7 +999,7 @@ def main():
         with open(os.path.join(infodir, 'user_info.json'), 'r') as infofile:
             user_info = json.load(infofile)
         gliders_gen.send_emailreport(msgtxt=error_msg, subj=error_sbj,
-                                     fromaddr=user_info['email_fromaddr'], toaddr="setht1@uw.edu",
+                                     fromaddr=user_info['email_fromaddr'], toaddr=user_info.get('email_toaddr', user_info['email_fromaddr']),
                                      login=user_info['email_login'],
                                      passwd=user_info['email_passwd'])
         
@@ -953,7 +1012,7 @@ def main():
         with open(os.path.join(infodir, 'user_info.json'), 'r') as infofile:
             user_info = json.load(infofile)
         gliders_gen.send_emailreport(msgtxt=error_msg, subj=error_sbj,
-                                     fromaddr=user_info['email_fromaddr'], toaddr="setht1@uw.edu",
+                                     fromaddr=user_info['email_fromaddr'], toaddr=user_info.get('email_toaddr', user_info['email_fromaddr']),
                                      login=user_info['email_login'],
                                      passwd=user_info['email_passwd'])
         sys.exit(2)

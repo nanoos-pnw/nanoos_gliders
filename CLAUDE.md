@@ -35,7 +35,9 @@ import gliders_make_plots as m; m.make_plots_for_transect('cproof_southern', '20
 ## Configuration (`info_jsons/`)
 
 - `pathdirs.json` — `outputdir` (where transect output lives, outside the repo), `bathydir`, `bathymetry_file`.
-- `user_info.json` — email login/password. **Never commit the real values**; the committed copy holds placeholders.
+- `user_info.json` — email login/password/sender (`email_login`, `email_passwd`, `email_fromaddr`) and the recipient
+  of the error and new-deployment emails (`email_toaddr`; falls back to `email_fromaddr` if missing).
+  **Never commit the real values**; the committed copy holds placeholders.
   Both files are tracked, so `.gitignore` does not protect them — don't stage them.
 - `uav_list.json` — transect list for NVS (`live` and `staging`).
 
