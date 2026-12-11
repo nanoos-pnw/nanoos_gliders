@@ -46,6 +46,7 @@ Common options:
 - `--plots`: only run plotting
 - `--all`: run checks, then plots
 - `-d`: optional deployment name for plotting
+- `--rebuild`: recalculate the section turning points instead of loading the saved ones
 - `--log-file`: write logs to a specific file
 - `--log-dir`: directory for timestamped logs (default: logs)
 
@@ -59,6 +60,27 @@ python gliders_main.py -t washelf --plots
 python gliders_main.py -t washelf --plots -d 2024_Jan_washelf
 python gliders_main.py -t washelf --all --log-dir logs
 ```
+
+### Rebuilding All Sections of a Transect
+
+To re-split and re-plot every deployment of a transect (for example after a
+waypoint file is added or changed in `info_jsons/transect_waypoints/`):
+
+```bash
+python gliders_main.py -t cproof_southern --plots -d all --rebuild
+```
+
+- `-d all` re-plots finished deployments too (they are skipped again on
+  later runs once they have been plotted).
+- `--rebuild` recalculates the turning points instead of reloading the saved
+  sections. It also recalculates deployments marked `verified`; to keep
+  those, rebuild the other deployments one at a time with
+  `-d <deployment_id> --rebuild`.
+- Section folders that are no longer used (e.g. `section_E` when a
+  deployment now has 4 sections) are removed, and the JSONs are rewritten.
+- Back up `<outputdir>/<transect_id>/` first so the old output can be
+  restored. Use `--all` instead of `--plots` to check for new deployments
+  first.
 
 ### Manual Processing Steps
 
