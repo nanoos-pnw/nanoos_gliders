@@ -490,6 +490,67 @@ def load_erddap_gliderdata(dataset_id, datetime_start, datetime_end, dac_vars):
 # %%
 
 
+def get_dataset_glider_name(dataset_id):
+
+    """
+    Return the glider name from an ERDDAP dataset ID, i.e. everything before
+    the final '-<date>' field (ignoring any '-delayed' suffix).
+    e.g. 'osu685-20240101T0000'                  -> 'osu685'
+         'ce_312-20150603T2152-delayed'          -> 'ce_312'
+         'dfo-marvin1003-20260119T0000-delayed'  -> 'dfo-marvin1003'
+    """
+
+    dataset_name = dataset_id.replace('-delayed', '')
+    return dataset_name[:dataset_name.rfind('-')]
+
+
+# %%
+
+
+def make_deployment_id(dataset_id, starttime=None):
+
+    """
+    Build the static deployment ID '<YYYY_Mon>_<glider>' (e.g. '2024_May_osu685').
+    The date comes from the dataset ID, which is the same for the real-time
+    and delayed-mode versions of a deployment, so the ID does not change when
+    a deployment finishes or switches to the delayed-mode dataset.
+    If the dataset ID has no parsable date, 'starttime' (datetime) is used.
+    """
+
+    dataset_name = dataset_id.replace('-delayed', '')
+    glider_name = get_dataset_glider_name(dataset_id)
+    try:
+        dataset_date = datetime.datetime.strptime(dataset_name[dataset_name.rfind('-')+1:],
+                                                  '%Y%m%dT%H%M')
+    except ValueError:
+        if starttime is None:
+            raise
+        dataset_date = starttime
+
+    return dataset_date.strftime('%Y_%b') + '_' + glider_name
+
+
+# %%
+
+
+def unique_deployment_id(deployment_id, existing_ids):
+
+    """
+    If 'deployment_id' is already used, append '_2', '_3', ... until it is unique
+    (e.g., the same glider deployed twice in one month).
+    """
+
+    if deployment_id not in existing_ids:
+        return deployment_id
+    count = 2
+    while deployment_id + '_' + str(count) in existing_ids:
+        count = count + 1
+    return deployment_id + '_' + str(count)
+
+
+# %%
+
+
 def set_dataset_id_label(glider_id, dataset_id, deployment_active=True):
     
     ############################################
@@ -520,15 +581,14 @@ def set_dataset_id_label(glider_id, dataset_id, deployment_active=True):
     
     starttime = datetime.datetime.strptime(dataset_info['time_coverage_start'], '%Y-%m-%dT%H:%M:%SZ')
     endtime = datetime.datetime.strptime(dataset_info['time_coverage_end'], '%Y-%m-%dT%H:%M:%SZ')
+    # The deployment ID is static; only the label reflects ongoing/finished
+    deployment_id = make_deployment_id(dataset_id, starttime)
     if ('delayed' not in dataset_id) and deployment_active:
-        deployment_id = starttime.strftime('%Y_%B') + '_Ongoing'
         deployment_label = starttime.strftime('%Y %B') + ' - Ongoing'
     else:
         if (starttime.year == endtime.year) and (starttime.month == endtime.month):
-            deployment_id = starttime.strftime('%Y_%B')
             deployment_label = starttime.strftime('%Y %B')
         else:
-            deployment_id = starttime.strftime('%Y_%B') + '_' + endtime.strftime('%Y_%b')
             deployment_label = starttime.strftime('%Y %B') + ' - ' + endtime.strftime('%Y %B')
         
     return deployment_id, deployment_label
@@ -575,16 +635,16 @@ def set_deployment_dataset_parameters(glider_id, dataset_id,
     deployment_dataset['datetime_end'] = dataset_info['time_coverage_end']
     starttime = datetime.datetime.strptime(dataset_info['time_coverage_start'], '%Y-%m-%dT%H:%M:%SZ')
     endtime = datetime.datetime.strptime(dataset_info['time_coverage_end'], '%Y-%m-%dT%H:%M:%SZ')
+    # The deployment ID is static ('<YYYY_Mon>_<glider>'); only the label
+    # reflects whether the deployment is ongoing or finished
+    deployment_dataset['deployment_id'] = make_deployment_id(dataset_id, starttime)
     if 'delayed' not in dataset_id:
-        deployment_dataset['deployment_id'] = starttime.strftime('%Y_%b') + '_Ongoing'
         deployment_dataset['deployment_label'] = starttime.strftime('%Y %B') + ' - Ongoing'
         deployment_dataset['deployment_active'] = True
     else:
         if (starttime.year == endtime.year) and (starttime.month == endtime.month):
-            deployment_dataset['deployment_id'] = starttime.strftime('%Y_%b')
             deployment_dataset['deployment_label'] = starttime.strftime('%Y %B')
         else:
-            deployment_dataset['deployment_id']= starttime.strftime('%Y_%b') + '_' + endtime.strftime('%Y_%b')
             deployment_dataset['deployment_label']=starttime.strftime('%Y %B') + ' - ' + endtime.strftime('%Y %B')
         deployment_dataset['deployment_active'] = False
 

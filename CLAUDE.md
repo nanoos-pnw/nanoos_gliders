@@ -29,7 +29,7 @@ When testing, call the functions directly instead so no email is sent:
 
 ```python
 import gliders_check_transect_deployments as c; c.check_transect_deployments('cproof_southern')
-import gliders_make_plots as m; m.make_plots_for_transect('cproof_southern', '2026_Jul_Ongoing')
+import gliders_make_plots as m; m.make_plots_for_transect('cproof_southern', '2026_Jul_dfo-colin1142')
 ```
 
 ## Configuration (`info_jsons/`)
@@ -48,8 +48,12 @@ import gliders_make_plots as m; m.make_plots_for_transect('cproof_southern', '20
 - `json_archive/` — previous copies written before the check script saves.
 - `<deployment_id>/deployment_info.json`, `transect_path.png`, `section_X/{section_info.json, scientific/*.png, scientific_data/*_data.json}`.
 
-Deployment IDs come from the dataset start month: `2024_May_Ongoing` while active,
-`2024_May_2024_Oct` once finished (relabelled by `check_glider_deployment_order` on the next check run).
+Deployment IDs are static: `<YYYY_Mon>_<glider>` built from the dataset ID (`make_deployment_id`), e.g.
+`2024_May_osu685`, `2015_Jun_ce_312`, `2026_Jan_dfo-marvin1003` (`_2`, `_3` appended on a clash). The ID and
+its folder never change — switching to the delayed-mode dataset, updating end times and finishing a deployment
+only change the **label** (`2024 May - Ongoing` → `2024 May - 2024 October`). Check "ongoing" via the label,
+not the ID. Transects may still hold old date-based IDs (`2024_May_2024_Oct`, `2026_Jul_Ongoing`) until they are
+migrated with a local, git-ignored one-time script (`migrate_deployment_ids.py`); never commit that script.
 
 ## Pipeline behaviour worth knowing
 

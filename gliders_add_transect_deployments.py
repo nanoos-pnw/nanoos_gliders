@@ -297,14 +297,14 @@ def update_glider_dataset_jsons(transect_id, glider_id,
                                              deployment_end_time=dataset_params['datetime_end'],
                                              deployment_active=dataset_params['deployment_active'],
                                              plotting_active=True,
-                                             newdeployment_id=dataset_params['deployment_id'],
+                                             newdeployment_id=glider_dataset['id'],
                                              newdeployment_label=dataset_params['deployment_label'],
                                              dataset_id=datasets_to_make[ii])
                 
                 gliderplot_obj.update_deployment(deployment_id=glider_dataset['id'],
                                                  deployment_start_time=dataset_params['datetime_start'],
                                                  deployment_end_time=dataset_params['datetime_end'],
-                                                 newdeployment_id=dataset_params['deployment_id'],
+                                                 newdeployment_id=glider_dataset['id'],
                                                  newdeployment_label=dataset_params['deployment_label'])
 
         else:
@@ -315,6 +315,9 @@ def update_glider_dataset_jsons(transect_id, glider_id,
 
             metadata = gliders_gen.load_erddap_glider_metadata(transect_id, datasets_to_make[ii])
             dataset_params = gliders_gen.set_deployment_dataset_parameters(glider_id, datasets_to_make[ii])
+            dataset_params['deployment_id'] = gliders_gen.unique_deployment_id(
+                dataset_params['deployment_id'],
+                [deployment['id'] for deployment in glider_obj.deployments])
             
 
             glider_obj.add_deployment(glider_id=glider_id,

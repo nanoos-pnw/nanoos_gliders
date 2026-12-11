@@ -97,8 +97,9 @@ def extract_latest_deployment(glider_id, glider_info, gliderplot_info, deploymen
 def rename_deployment_folder(transect_dir, old_id, new_id, new_label):
 
     """
-    Rename a deployment folder (e.g., '2026_Aug_Ongoing' -> '2026_August_2026_Dec')
-    and update the deployment ID/label stored in the jsons inside it:
+    Rename a deployment folder (e.g., '2024_May_2024_Oct' -> '2024_May_dfo-bumblebee998',
+    used by migrate_deployment_ids.py) and update the deployment ID/label stored
+    in the jsons inside it:
       - deployment_info.json: 'id', 'label', and each section's 'deployment_id'
       - <section>/section_info.json: 'deployment_id'
       - <section>/scientific_data/*_data.json: 'deployment_id'
@@ -190,27 +191,30 @@ def check_glider_deployment_order(transect_id):
     sortinds = np.argsort(startimes)
     gl_deploy_sorted = []
     for ii in range(0,len(sortinds)):
-        # Only the most recent deployment (last in sorted order) may keep the 'Ongoing' label
-        if (ii < len(sortinds)-1) and ('Ongoing' in gl_deploy[sortinds[ii]]['id']):
-            
-            print('Updating glider deployment labels for: ' + gl_deploy[sortinds[ii]]['id'])
-            deployment_id, deployment_label = gliders_gen.set_dataset_id_label(gl_deploy[sortinds[ii]]['glider_id'], 
-                                                                               gl_deploy[sortinds[ii]]['dataset_id'], 
-                                                                               deployment_active=False)
-            if os.path.exists(os.path.join(transect_dir,gl_deploy[sortinds[ii]]['id'])):
-                # Rename the folder containing the data, and update the
-                # deployment ID/label stored in the jsons inside it
-                rename_deployment_folder(transect_dir, gl_deploy[sortinds[ii]]['id'],
-                                         deployment_id, deployment_label)
+        # Only the most recent deployment (last in sorted order) may keep the 'Ongoing' label.
+        # The deployment ID (and its folder) is static; only the label is updated.
+        if (ii < len(sortinds)-1) and ('Ongoing' in gl_deploy[sortinds[ii]]['label']):
 
-            # Update the glider info json with the correct deployment labels
-            matchind = np.where([plot_dep['id'] == gl_deploy[sortinds[ii]]['id'] 
+            deployment_id = gl_deploy[sortinds[ii]]['id']
+            print('Updating glider deployment label for: ' + deployment_id)
+            __, deployment_label = gliders_gen.set_dataset_id_label(gl_deploy[sortinds[ii]]['glider_id'],
+                                                                    gl_deploy[sortinds[ii]]['dataset_id'],
+                                                                    deployment_active=False)
+
+            # Update the label in the deployment_info.json, if it exists
+            deploy_json = os.path.join(transect_dir, deployment_id, 'deployment_info.json')
+            if os.path.exists(deploy_json):
+                with open(deploy_json, "r") as deploy_file:
+                    deploy_info = json.load(deploy_file)
+                deploy_info['label'] = deployment_label
+                with open(deploy_json, "w") as deploy_file:
+                    json.dump(deploy_info, deploy_file, indent=4)
+
+            # Update the glider info jsons with the correct deployment label
+            matchind = np.where([plot_dep['id'] == deployment_id
                                  for plot_dep in glplot_deploy])[0][0]
-            
-            gl_deploy[sortinds[ii]]['id'] = deployment_id
+
             gl_deploy[sortinds[ii]]['label'] = deployment_label
-            
-            glplot_deploy[matchind]['id'] = deployment_id
             glplot_deploy[matchind]['label'] = deployment_label
             
         gl_deploy_sorted.append(gl_deploy[sortinds[ii]])
@@ -384,14 +388,14 @@ def update_glider_dataset_jsons(transect_id, glider_id,
                                              deployment_end_time=dataset_params['datetime_end'],
                                              deployment_active=dataset_params['deployment_active'],
                                              plotting_active=True,
-                                             newdeployment_id=dataset_params['deployment_id'],
+                                             newdeployment_id=glider_dataset['id'],
                                              newdeployment_label=dataset_params['deployment_label'],
                                              dataset_id=datasets_to_make[ii])
                 
                 gliderplot_obj.update_deployment(deployment_id=glider_dataset['id'],
                                                  deployment_start_time=dataset_params['datetime_start'],
                                                  deployment_end_time=dataset_params['datetime_end'],
-                                                 newdeployment_id=dataset_params['deployment_id'],
+                                                 newdeployment_id=glider_dataset['id'],
                                                  newdeployment_label=dataset_params['deployment_label'])
 
         else:
@@ -402,6 +406,9 @@ def update_glider_dataset_jsons(transect_id, glider_id,
 
             metadata = gliders_gen.load_erddap_glider_metadata(transect_id, datasets_to_make[ii])
             dataset_params = gliders_gen.set_deployment_dataset_parameters(glider_id, datasets_to_make[ii])
+            dataset_params['deployment_id'] = gliders_gen.unique_deployment_id(
+                dataset_params['deployment_id'],
+                [deployment['id'] for deployment in glider_obj.deployments])
             
 
             glider_obj.add_deployment(glider_id=glider_id,
@@ -458,14 +465,14 @@ def update_glider_times_jsons(transect_id, glider_id,
                                      deployment_end_time=metadata['datetime_latest'],
                                      deployment_active=dataset_params['deployment_active'],
                                      plotting_active=True,
-                                     newdeployment_id=dataset_params['deployment_id'],
+                                     newdeployment_id=glider_dataset['id'],
                                      newdeployment_label=dataset_params['deployment_label'],
                                      dataset_id=datasets_to_update[ii])
 
         gliderplot_obj.update_deployment(deployment_id=glider_dataset['id'],
                                          deployment_start_time=dataset_params['datetime_start'],
                                          deployment_end_time=dataset_params['datetime_end'],
-                                         newdeployment_id=dataset_params['deployment_id'],
+                                         newdeployment_id=glider_dataset['id'],
                                          newdeployment_label=dataset_params['deployment_label'])  
 
 

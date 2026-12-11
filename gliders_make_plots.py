@@ -1221,7 +1221,7 @@ def make_section_plots(outputpath, transect_id, transect_label, dep_plotinfo,
         varcmap = plotVars[key2]['cmap']
         varname = plotVars[key2]['label'] + ' ' + plotVars[key2]['units']
 
-        if 'Ongoing' not in dep_plotinfo['id']:
+        if 'Ongoing' not in dep_plotinfo['label']:
             markersize=15
         else:
             markersize=30

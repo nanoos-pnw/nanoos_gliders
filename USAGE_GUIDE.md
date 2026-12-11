@@ -56,7 +56,7 @@ Examples:
 ```bash
 python gliders_main.py -t washelf --check
 python gliders_main.py -t washelf --plots
-python gliders_main.py -t washelf --plots -d 2024_Jan_Ongoing
+python gliders_main.py -t washelf --plots -d 2024_Jan_washelf
 python gliders_main.py -t washelf --all --log-dir logs
 ```
 
@@ -108,7 +108,7 @@ from classes import Dataset, WAShelfGlider
 dataset = Dataset(
     dataset_id='washelf-20230101T0000',
     glider_id='washelf',
-    deployment_id='2023_Jan_2023_Mar',
+    deployment_id='2023_Jan_washelf',
     deployment_label='2023 Jan - Mar',
     # ... other parameters ...
     deployment_active=True,  # Set to False to skip processing
@@ -161,7 +161,7 @@ add_new_deployment(
     transect_id='washelf',
     glider_id='washelf_sg',
     dataset_id='washelf-20240101T0000',
-    deployment_id='2024_Jan_Ongoing',
+    deployment_id='2024_Jan_washelf',
     deployment_label='2024 Jan - Ongoing',
     start_time='2024-01-01T00:00:00Z',
     end_time=None,  # Ongoing deployment
@@ -180,7 +180,7 @@ Edit your initialization file to add new deployment:
 new_dataset = Dataset(
     dataset_id='washelf-20240101T0000',
     glider_id='washelf_sg',
-    deployment_id='2024_Jan_Ongoing',
+    deployment_id='2024_Jan_washelf',
     deployment_label='2024 Jan - Ongoing',
     section_id=['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
     section_label=['Section A', 'Section B', 'Section C', 'Section D', 
@@ -375,7 +375,7 @@ glider_json = GliderJson(
 glider_json.add_deployment(
     glider_id='washelf_sg',
     dataset_id='washelf-20240101T0000',
-    deployment_id='2024_Jan_Ongoing',
+    deployment_id='2024_Jan_washelf',
     deployment_label='2024 Jan - Ongoing',
     deployment_active=True,
     plotting_active=True,
@@ -392,14 +392,14 @@ with open('glider_info.json', 'w') as f:
 ### Update Existing Deployment
 
 ```python
-# Update deployment end time and status
+# Update deployment end time and status.
+# The deployment ID is static (<YYYY_Mon>_<glider>); only the label changes.
 glider_json.update_deployment(
-    deployment_id='2024_Jan_Ongoing',
+    deployment_id='2024_Jan_washelf',
     deployment_start_time='2024-01-01T00:00:00Z',
     deployment_end_time='2024-03-31T23:59:59Z',
     deployment_active=False,  # Mark as completed
     plotting_active=True,
-    newdeployment_id='2024_Jan_2024_Mar',
     newdeployment_label='2024 Jan - Mar'
 )
 ```
@@ -411,7 +411,7 @@ from create_jsons import Glider_Plotting_Json
 
 plot_json = Glider_Plotting_Json(
     transect_id='washelf',
-    deployment_id='2024_Jan_2024_Mar'
+    deployment_id='2024_Jan_washelf'
 )
 
 # Add section information

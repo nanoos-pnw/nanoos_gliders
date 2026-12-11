@@ -6,3 +6,6 @@ glider_bathy/GEBCO_2025/GEBCO_Grid_documentation.pdf
 glider_bathy/GEBCO_2025/GEBCO_Grid_terms_of_use.pdf
 info_jsons/pathdirs.json
 info_jsons/user_info.json
+
+# Temporary one-time migration script (not part of the repo)
+migrate_deployment_ids.py

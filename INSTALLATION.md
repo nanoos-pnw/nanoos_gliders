@@ -139,7 +139,7 @@ def init_params():
         Dataset(
             dataset_id='your-dataset-id',
             glider_id='your-glider-id',
-            deployment_id='2023_Jan_2023_Mar',
+            deployment_id='2023_Jan_your-glider-id',  # <YYYY_Mon>_<glider>
             deployment_label='2023 Jan - Mar',
             section_id=['a', 'b', 'c', 'd', 'e'],
             section_label=['Section A', 'Section B', 'Section C', 'Section D', 'Section E'],

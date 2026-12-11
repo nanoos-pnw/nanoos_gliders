@@ -180,7 +180,7 @@ class Dataset:
 **Identification:**
 - `dataset_id` (str): ERDDAP dataset identifier (e.g., 'washelf-20230101T0000')
 - `glider_id` (str): Glider system identifier (e.g., 'washelf_sg')
-- `deployment_id` (str): Deployment identifier (e.g., '2023_Jan_2023_Mar')
+- `deployment_id` (str): Static deployment identifier, `<YYYY_Mon>_<glider>` built from the dataset ID (e.g., '2023_Jan_washelf'); it does not change when the deployment finishes
 - `deployment_label` (str): Human-readable deployment name (e.g., '2023 Jan - Mar')
 - `transect_id` (str, optional): Transect line identifier (auto-set by Glider class)
 - `title` (str, optional): Display title (auto-set by Glider class)
@@ -234,7 +234,7 @@ from classes import Dataset
 dataset = Dataset(
     dataset_id='washelf-20230101T0000',
     glider_id='washelf_sg',
-    deployment_id='2023_Jan_2023_Mar',
+    deployment_id='2023_Jan_washelf',
     deployment_label='2023 Jan - Mar',
     section_id=['a', 'b', 'c', 'd', 'e'],
     section_label=['Section A', 'Section B', 'Section C', 'Section D', 'Section E'],
@@ -321,7 +321,7 @@ Add a deployment to the transect.
 glider_json.add_deployment(
     glider_id='washelf_sg',
     dataset_id='washelf-20230101T0000',
-    deployment_id='2023_Jan_2023_Mar',
+    deployment_id='2023_Jan_washelf',
     deployment_label='2023 Jan - Mar',
     deployment_active=False,
     plotting_active=True,
@@ -347,20 +347,19 @@ Update existing deployment information.
 - `deployment_end_time` (str): Updated end time
 - `deployment_active` (bool): Updated active status
 - `plotting_active` (bool): Updated plotting status
-- `newdeployment_id` (str, optional): New deployment ID
+- `newdeployment_id` (str, optional): New deployment ID. Normally left unset — deployment IDs are static, and the pipeline only changes the label when a deployment finishes
 - `newdeployment_label` (str, optional): New label
 - `dataset_id` (str, optional): New dataset ID
 
 **Example:**
 ```python
 glider_json.update_deployment(
-    deployment_id='2023_Jan_Ongoing',
+    deployment_id='2023_Jan_washelf',   # stays the same
     deployment_start_time='2023-01-01T00:00:00Z',
     deployment_end_time='2023-03-31T23:59:59Z',
     deployment_active=False,
     plotting_active=True,
-    newdeployment_id='2023_Jan_2023_Mar',
-    newdeployment_label='2023 Jan - Mar'
+    newdeployment_label='2023 Jan - Mar'  # label changes from '2023 Jan - Ongoing'
 )
 ```
 

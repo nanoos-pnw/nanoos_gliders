@@ -123,11 +123,16 @@ python gliders_main.py -t washelf --check
 python gliders_main.py -t washelf --plots
 
 # Plots for a single deployment
-python gliders_main.py -t washelf --plots -d 2024_Jan_Ongoing
+python gliders_main.py -t washelf --plots -d 2024_Jan_washelf
 
 # Rebuild deployment sections by recalculating turning points
 python gliders_main.py -t washelf --plots --rebuild
 ```
+
+Deployment IDs have the static form `<YYYY_Mon>_<glider>`, built from the ERDDAP dataset ID
+(e.g. `washelf-20240101T0000` → `2024_Jan_washelf`, `dfo-marvin1003-20260119T0000` → `2026_Jan_dfo-marvin1003`).
+The ID, and the output folder named after it, stay the same for the life of the deployment; only the label
+changes (e.g. `2024 January - Ongoing` → `2024 January - 2024 March`).
 
 ## API Reference
 

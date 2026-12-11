@@ -65,7 +65,7 @@ def init_params():
     test_dataset = Dataset(
         dataset_id='sp064-20210729T1913',  # Example public dataset
         glider_id='sp064',
-        deployment_id='2021_Jul_2021_Sep',
+        deployment_id='2021_Jul_sp064',  # <YYYY_Mon>_<glider>
         deployment_label='2021 Jul - Sep',
         section_id=['a', 'b', 'c', 'd', 'e'],
         section_label=['Section A', 'Section B', 'Section C', 'Section D', 'Section E'],
@@ -142,7 +142,7 @@ The wrapper passes arguments to `gliders_check_transect_deployments.py` and
 ### Check Results
 
 ```bash
-ls C:/Users/YourName/glider_output/washelf/2021_Jul_2021_Sep/
+ls C:/Users/YourName/glider_output/washelf/2021_Jul_sp064/
 ```
 
 You should see:
@@ -267,7 +267,7 @@ Common variants:
 ```bash
 python gliders_main.py -t washelf --check
 python gliders_main.py -t washelf --plots
-python gliders_main.py -t washelf --plots -d 2024_Jan_Ongoing
+python gliders_main.py -t washelf --plots -d 2024_Jan_washelf
 ```
 
 ### Check Deployment Status
@@ -286,8 +286,8 @@ from gliders_add_transect_deployments import add_new_deployment
 add_new_deployment(
     transect_id='washelf',
     glider_id='washelf_sg',
-    dataset_id='new-dataset-id',
-    deployment_id='2024_Jan_Ongoing',
+    dataset_id='washelf-20240101T0000',
+    deployment_id='2024_Jan_washelf',
     deployment_label='2024 Jan - Ongoing',
     start_time='2024-01-01T00:00:00Z',
     end_time=None,
