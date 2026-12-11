@@ -142,7 +142,7 @@ See [API_REFERENCE.md](API_REFERENCE.md) for complete API documentation.
 
 - **Primary**: NOAA IOOS NGDAC (National Glider Data Assembly Center)
   - ERDDAP server: https://gliders.ioos.us/erddap
-- **Bathymetry**: GEBCO 2021 (General Bathymetric Chart of the Oceans)
+- **Bathymetry**: GEBCO 2026 (General Bathymetric Chart of the Oceans)
 
 ## Output Products
 

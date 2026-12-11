@@ -34,7 +34,8 @@ import gliders_make_plots as m; m.make_plots_for_transect('cproof_southern', '20
 
 ## Configuration (`info_jsons/`)
 
-- `pathdirs.json` — `outputdir` (where transect output lives, outside the repo), `bathydir`, `bathymetry_file`.
+- `pathdirs.json` — `outputdir` (where transect output lives, outside the repo), `bathydir`, `bathymetry_file`
+  (currently GEBCO_2026, `gebco_2026_n55.0_s35.0_w-135.0_e-122.0.nc`).
 - `user_info.json` — email login/password/sender (`email_login`, `email_passwd`, `email_fromaddr`) and the recipient
   of the error and new-deployment emails (`email_toaddr`; falls back to `email_fromaddr` if missing).
   **Never commit the real values**; the committed copy holds placeholders.
@@ -85,8 +86,8 @@ migrated with a local, git-ignored one-time script (`migrate_deployment_ids.py`)
 - **OOI** (`ooi_*`): searched by line name + "OOI Coastal Endurance", filtered on the `hydrographic_line` attribute.
 - **C-PROOF** (`cproof_southern`): searched by "Southern Line" + "C-PROOF", filtered on the `project` attribute.
   Dataset IDs look like `dfo-marvin1003-20260119T0000[-delayed]` (glider ID = everything before the last `-date`).
-  Variables are `oxygen_concentration` (µmol/L) and `backscatter_700`; the track goes west of −130°, beyond the
-  current GEBCO file (n49 s39 w−130 e−123).
+  Variables are `oxygen_concentration` (µmol/L) and `backscatter_700`; the track goes west of −130°, which the
+  GEBCO_2026 file (n55 s35 w−135 e−122) covers; the older 2021/2025 files stop at −130°.
 
 ## Conventions
 

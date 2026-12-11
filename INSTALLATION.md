@@ -98,14 +98,17 @@ Edit `info_jsons/user_info.json` (if needed):
 1. Visit [GEBCO Grid Download](https://www.gebco.net/data_and_products/gridded_bathymetry_data/)
 2. Select region covering your glider transects
 3. Download NetCDF format
-4. Place in `glider_bathy/GEBCO_2021/` directory
+4. Place in the `glider_bathy/` directory
 
-The package expects a file like:
+The pipeline currently uses the GEBCO_2026 grid (n55 s35 w-135 e-122, which covers all
+transects including the C-PROOF Southern Line west of 130°W):
 ```
-glider_bathy/GEBCO_2021/gebco_2021_n49.0_s39.0_w-130.0_e-123.0.nc
+glider_bathy/gebco_2026_n55.0_s35.0_w-135.0_e-122.0.nc
 ```
 
-Adjust file paths in plotting functions if using different bathymetry data.
+The file is selected in `info_jsons/pathdirs.json` (`bathydir` + `bathymetry_file`);
+change `bathymetry_file` to use different bathymetry data. The file must have
+`lat`, `lon` and `elevation` variables.
 
 ## Creating Initialization Parameters
 
