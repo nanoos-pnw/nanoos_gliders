@@ -1283,16 +1283,25 @@ def save_dataset_as_glider_plottinginfo_jsons(outputpath, dataset, metadata):
 # %%
 
 def send_emailreport(msgtxt, subj,
-                     fromaddr='nwemdata@uw.edu', toaddr='nwemdata@uw.edu',
-                     login='nwemdata@gamail.uw.edu', passwd='bu0yWhi$perer', 
+                     fromaddr=None, toaddr=None,
+                     login=None, passwd=None,
                      smtpserver='smtp.uw.edu:587', htmlflag=False):
-    
+
     # Function: send_emailreport
-    # This function is used to send automatic emails to the data manager
-    
+    # This function is used to send automatic emails to the data manager.
+    # The addresses and login details must be passed in (they are read from
+    # info_jsons/user_info.json); no credentials are stored in the code.
+
     import smtplib
     from email.message import EmailMessage
-        
+
+    missing = [name for name, value in [('fromaddr', fromaddr), ('toaddr', toaddr),
+                                        ('login', login), ('passwd', passwd)]
+               if not value]
+    if len(missing) > 0:
+        raise ValueError('send_emailreport: missing ' + ', '.join(missing) +
+                         ' (set these in info_jsons/user_info.json)')
+
     
     # Create the email message
     msg = EmailMessage()
