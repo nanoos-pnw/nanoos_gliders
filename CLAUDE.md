@@ -40,6 +40,8 @@ import gliders_make_plots as m; m.make_plots_for_transect('cproof_southern', '20
   **Never commit the real values**; the committed copy holds placeholders.
   Both files are tracked, so `.gitignore` does not protect them — don't stage them.
 - `uav_list.json` — transect list for NVS (`live` and `staging`).
+- `transect_waypoints/<transect_id>.json` — known waypoints of a transect line (inshore first). If present,
+  turning points come from the waypoint method instead of RDP (see below).
 
 ## Output layout (`<outputdir>/<transect_id>/`)
 
@@ -61,6 +63,10 @@ migrated with a local, git-ignored one-time script (`migrate_deployment_ids.py`)
 
 - After a finished (`deployment_active: false`) deployment is plotted, its `plotting_active` is set to false and
   it is skipped from then on. Re-plot with `-d <deployment_id>` or `-d all`.
+- Turning points: transects with a waypoint file (`cproof_southern`, `ooi_*`) use `get_endpts_by_waypoints` —
+  dives are projected onto the waypoint line (end legs extended) and turns are along-track peaks with prominence
+  ≥ max(`min_turn_km`, `min_turn_fraction` × min(line length, distance covered)); sections stop at the first data
+  gap > `max_gap_days`. Other transects (and waypoint failures) use RDP.
 - Sections: turning points are the **first sample of a dive** and are shared by adjacent sections (a section's
   last dive contributes only that one sample). This is intended — don't "fix" it.
 - Saved sections are reloaded by **timestamp** (`load_turning_points`), not row index. `verified` sections are kept.

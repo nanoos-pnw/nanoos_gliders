@@ -1,0 +1,37 @@
+{
+    "transect_id": "ooi_ns",
+    "line": "NH inshore (line 4ab)",
+    "long_name": "Newport NH inshore",
+    "source": "ooi_glider_lines.txt",
+    "line_type": "out_and_back",
+    "min_turn_fraction": 0.3,
+    "min_turn_km": 20.0,
+    "max_gap_days": 7,
+    "waypoints": [
+        {
+            "station": "NH inshore terminus",
+            "lon": -124.095667,
+            "lat": 44.658333
+        },
+        {
+            "station": "NH inshore offshore terminus",
+            "lon": -124.95,
+            "lat": 44.658333
+        }
+    ],
+    "notes": "Primary line; recent deployments follow it (the alternate offshore terminus fits much worse).",
+    "alternate_waypoints": {
+        "alternate offshore terminus (Oregon offshore mooring site)": [
+            {
+                "station": "NH inshore terminus",
+                "lon": -124.095667,
+                "lat": 44.658333
+            },
+            {
+                "station": "alternate offshore terminus",
+                "lon": -124.948,
+                "lat": 44.370833
+            }
+        ]
+    }
+}

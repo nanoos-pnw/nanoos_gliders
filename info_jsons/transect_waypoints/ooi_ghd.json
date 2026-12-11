@@ -1,0 +1,23 @@
+{
+    "transect_id": "ooi_ghd",
+    "line": "GH offshore (lines 2bc)",
+    "long_name": "Grays Harbor GH offshore",
+    "source": "ooi_glider_lines.txt",
+    "line_type": "out_and_back",
+    "min_turn_fraction": 0.3,
+    "min_turn_km": 20.0,
+    "max_gap_days": 7,
+    "waypoints": [
+        {
+            "station": "GH offshore inshore terminus",
+            "lon": -124.841333,
+            "lat": 46.966667
+        },
+        {
+            "station": "GH offshore terminus",
+            "lon": -128.0,
+            "lat": 46.966667
+        }
+    ],
+    "notes": "Avoid Canadian EEZ at offshore terminus; overlaps with GH inshore."
+}

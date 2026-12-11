@@ -1,0 +1,54 @@
+{
+    "transect_id": "ooi_ghs",
+    "line": "GH inshore (line 2ab)",
+    "long_name": "Grays Harbor GH inshore",
+    "source": "ooi_glider_lines.txt",
+    "line_type": "out_and_back",
+    "min_turn_fraction": 0.3,
+    "min_turn_km": 20.0,
+    "max_gap_days": 7,
+    "waypoints": [
+        {
+            "station": "GH inshore terminus",
+            "lon": -124.271667,
+            "lat": 47.133333
+        },
+        {
+            "station": "GH inshore offshore terminus",
+            "lon": -124.963833,
+            "lat": 46.851667
+        }
+    ],
+    "notes": "Primary line used for turning points. Some deployments follow an alternate route (e.g. ce_384-20240330T2330 follows CE07-CE09-125W15); along-track distance on the straight primary line still increases offshore on that route.",
+    "alternate_waypoints": {
+        "alternate offshore terminus (Washington offshore mooring site)": [
+            {
+                "station": "GH inshore terminus",
+                "lon": -124.271667,
+                "lat": 47.133333
+            },
+            {
+                "station": "alternate offshore terminus",
+                "lon": -124.963833,
+                "lat": 46.966667
+            }
+        ],
+        "GH inshore alternate (CE07-CE09-125W15)": [
+            {
+                "station": "CE07",
+                "lon": -124.566283,
+                "lat": 46.98625
+            },
+            {
+                "station": "CE09",
+                "lon": -124.958383,
+                "lat": 46.853833
+            },
+            {
+                "station": "offshore terminus",
+                "lon": -125.25,
+                "lat": 46.966667
+            }
+        ]
+    }
+}

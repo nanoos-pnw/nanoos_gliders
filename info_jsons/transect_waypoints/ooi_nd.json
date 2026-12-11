@@ -1,0 +1,23 @@
+{
+    "transect_id": "ooi_nd",
+    "line": "NH offshore (lines 4bc)",
+    "long_name": "Newport NH offshore",
+    "source": "ooi_glider_lines.txt",
+    "line_type": "out_and_back",
+    "min_turn_fraction": 0.3,
+    "min_turn_km": 20.0,
+    "max_gap_days": 7,
+    "waypoints": [
+        {
+            "station": "NH offshore inshore terminus",
+            "lon": -124.576667,
+            "lat": 44.658333
+        },
+        {
+            "station": "NH offshore terminus",
+            "lon": -128.0,
+            "lat": 44.658333
+        }
+    ],
+    "notes": "Overlaps with NH inshore."
+}

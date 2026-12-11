@@ -804,8 +804,34 @@ def load_glider_exclusions(transect_id):
             glider_exclusions = json.load(read_file)
     else:
         glider_exclusions = None
-        
+
     return glider_exclusions
+
+
+# %%
+
+
+def load_transect_waypoints(transect_id):
+
+    """
+    This function takes a given transect ID, and loads in the
+    known waypoints of the transect line, if they exist, from
+    info_jsons/transect_waypoints/<transect_id>.json
+    (used to find the section turning points along the line).
+    Returns None if there is no waypoint file for the transect.
+
+    Input: transect_id
+    """
+
+    __, infodir, __ = get_pathdirs()
+    waypoint_json = os.path.join(infodir, 'transect_waypoints', transect_id + '.json')
+    if os.path.exists(waypoint_json):
+        with open(waypoint_json, "r") as read_file:
+            waypoint_info = json.load(read_file)
+    else:
+        waypoint_info = None
+
+    return waypoint_info
 
 
 # %%

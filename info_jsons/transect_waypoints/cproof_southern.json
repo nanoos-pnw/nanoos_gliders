@@ -1,0 +1,32 @@
+{
+    "transect_id": "cproof_southern",
+    "line": "Southern",
+    "long_name": "Southern Line",
+    "source": "cproof_line_vocab.yml",
+    "line_type": "out_and_back",
+    "min_turn_fraction": 0.3,
+    "min_turn_km": 20.0,
+    "max_gap_days": 7,
+    "waypoints": [
+        {
+            "station": "P4",
+            "lon": -126.6667,
+            "lat": 48.65
+        },
+        {
+            "station": "S2",
+            "lon": -127.9667,
+            "lat": 48.1833
+        },
+        {
+            "station": "S3",
+            "lon": -129.4333,
+            "lat": 47.65
+        },
+        {
+            "station": "S4",
+            "lon": -131.15,
+            "lat": 46.9867
+        }
+    ]
+}

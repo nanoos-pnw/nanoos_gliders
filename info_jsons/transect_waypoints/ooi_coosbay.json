@@ -1,0 +1,22 @@
+{
+    "transect_id": "ooi_coosbay",
+    "line": "CB (line 5)",
+    "long_name": "Coos Bay CB",
+    "source": "ooi_glider_lines.txt",
+    "line_type": "out_and_back",
+    "min_turn_fraction": 0.3,
+    "min_turn_km": 20.0,
+    "max_gap_days": 7,
+    "waypoints": [
+        {
+            "station": "CB inshore terminus",
+            "lon": -124.3,
+            "lat": 43.5
+        },
+        {
+            "station": "CB offshore terminus",
+            "lon": -126.0,
+            "lat": 43.5
+        }
+    ]
+}

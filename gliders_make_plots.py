@@ -212,7 +212,7 @@ def extract_data_variables(df, dep_plotinfo):
 # %%
 
 
-def calc_turning_points(data_coords, dep_plotinfo, prev_coords=None):
+def calc_turning_points(data_coords, dep_plotinfo, prev_coords=None, waypoint_info=None):
     
     ##############################################   
     # auto-detect turning points on glider track #
@@ -251,7 +251,16 @@ def calc_turning_points(data_coords, dep_plotinfo, prev_coords=None):
     if rdp_method:
         bearing_method = False
         
-    if rdp_method:
+    # If the transect has known waypoints, find the turning points as the
+    # along-track extremes of the glider path (falls back to RDP if that fails)
+    waypoint_endpts = None
+    if waypoint_info is not None:
+        waypoint_endpts = get_endpts_by_waypoints(data_coords, waypoint_info)
+
+    if waypoint_endpts is not None:
+        endpts = np.sort(waypoint_endpts).astype(int)
+
+    elif rdp_method:
         # Using the RDP method to find segments
         segments = get_segments_by_rdp(data_coords, dep_plotinfo)
         if any(np.logical_not(np.logical_or(np.isnan(data_coords['plon']),
@@ -366,6 +375,147 @@ def calc_turning_points(data_coords, dep_plotinfo, prev_coords=None):
     data_coords['orientation'] = transect_type
     
     return data_coords
+
+
+# %%
+
+
+def make_waypoint_line(waypoints):
+
+    """
+    Build the transect line from its waypoints (list of dicts with 'lon'/'lat'),
+    in local km coordinates, for projecting glider positions onto the line.
+    """
+
+    lon = np.array([waypoint['lon'] for waypoint in waypoints])
+    lat = np.array([waypoint['lat'] for waypoint in waypoints])
+    line = {'lon0': np.mean(lon), 'lat0': np.mean(lat)}
+    line['x'] = (lon - line['lon0']) * 111.32 * np.cos(np.radians(line['lat0']))
+    line['y'] = (lat - line['lat0']) * 110.57
+    line['seglen'] = np.hypot(np.diff(line['x']), np.diff(line['y']))
+    line['cumlen'] = np.concatenate([[0], np.cumsum(line['seglen'])])
+    line['length'] = line['cumlen'][-1]
+
+    return line
+
+
+# %%
+
+
+def project_onto_waypoint_line(line, lon, lat):
+
+    """
+    Project positions onto the waypoint line. Returns the along-track distance
+    (km from the first waypoint) and the signed cross-track distance (km).
+    The first and last legs are extended past the ends of the line, so
+    positions inshore/offshore of the end waypoints keep a meaningful
+    along-track distance (e.g., negative for the transit from shore).
+    """
+
+    px = (np.asarray(lon) - line['lon0']) * 111.32 * np.cos(np.radians(line['lat0']))
+    py = (np.asarray(lat) - line['lat0']) * 110.57
+    nseg = len(line['seglen'])
+
+    best_dist = np.full(px.shape, np.inf)
+    along = np.full(px.shape, np.nan)
+    cross = np.full(px.shape, np.nan)
+    for kk in range(0, nseg):
+        ax = line['x'][kk]
+        ay = line['y'][kk]
+        dx = line['x'][kk+1] - ax
+        dy = line['y'][kk+1] - ay
+        tt = ((px - ax)*dx + (py - ay)*dy) / (dx*dx + dy*dy)
+        tmin = -np.inf if kk == 0 else 0.0
+        tmax = np.inf if kk == nseg-1 else 1.0
+        tt = np.clip(tt, tmin, tmax)
+        dist = np.hypot(px - (ax + tt*dx), py - (ay + tt*dy))
+        side = np.sign(dx*(py - ay) - dy*(px - ax))
+        better = dist < best_dist
+        best_dist[better] = dist[better]
+        along[better] = line['cumlen'][kk] + tt[better]*line['seglen'][kk]
+        cross[better] = side[better]*dist[better]
+
+    return along, cross
+
+
+# %%
+
+
+def get_endpts_by_waypoints(data_coords, waypoint_info):
+
+    """
+    Find the section end points for a transect with known waypoints.
+    Each dive is projected onto the waypoint line, and the turning points are
+    the peaks/troughs of the along-track distance whose prominence is at least
+    max(min_turn_km, min_turn_fraction * min(line length, along-track distance
+    covered)). Small wiggles, loitering and recovery manoeuvres therefore do
+    not create sections.
+
+    As with the RDP method, a turning point is the FIRST sample of the turning
+    dive. The sections end at the first data gap longer than max_gap_days
+    (the glider was out of the water, e.g., data from a later redeployment
+    that ended up in the same dataset); data after the gap is left out.
+
+    Returns the end point indices (into the data_coords arrays), or None if
+    the method cannot be applied (the caller then falls back to RDP).
+    """
+
+    from scipy.signal import find_peaks
+
+    if waypoint_info.get('line_type', 'out_and_back') != 'out_and_back':
+        print('   Waypoint line type "' + str(waypoint_info.get('line_type')) +
+              '" is not supported yet; using the RDP method instead')
+        return None
+
+    min_turn_fraction = waypoint_info.get('min_turn_fraction', 0.3)
+    min_turn_km = waypoint_info.get('min_turn_km', 20.0)
+    max_gap = pd.Timedelta(days=waypoint_info.get('max_gap_days', 7))
+
+    # First sample with a valid position of each dive (rows are in time order)
+    plon = data_coords['plon']
+    plat = data_coords['plat']
+    goodinds = np.where(np.logical_not(np.logical_or(np.isnan(plon), np.isnan(plat))))[0]
+    if len(goodinds) < 2:
+        print('   Not enough positions for the waypoint method; using the RDP method instead')
+        return None
+    # A new dive starts wherever the dive number changes (in time order), so
+    # dive numbers that are reused later in a dataset (e.g., a restarted
+    # profile count) are still treated as separate dives
+    good_divenums = data_coords['divenum'][goodinds]
+    newdive = np.concatenate([[True], good_divenums[1:] != good_divenums[:-1]])
+    diveinds = goodinds[newdive]
+
+    line = make_waypoint_line(waypoint_info['waypoints'])
+    along, __ = project_onto_waypoint_line(line, plon[diveinds], plat[diveinds])
+    divetimes = pd.DatetimeIndex(data_coords['ptime'][diveinds])
+
+    # End the sections at the first data gap longer than max_gap_days
+    nkeep = len(diveinds)
+    gapinds = np.where((divetimes[1:] - divetimes[:-1]) > max_gap)[0]
+    if len(gapinds) > 0:
+        nkeep = gapinds[0] + 1
+        print('   Leaving out ' + str(len(diveinds) - nkeep) + ' dive(s) after a ' +
+              str((divetimes[nkeep] - divetimes[nkeep-1]).days) + '-day data gap (' +
+              str(divetimes[nkeep-1]) + ' to ' + str(divetimes[nkeep]) + ')')
+
+    covered = np.nanmax(along[:nkeep]) - np.nanmin(along[:nkeep])
+    prominence = max(min_turn_km, min_turn_fraction*min(line['length'], covered))
+
+    if nkeep < len(diveinds):
+        lastind = goodinds[goodinds < diveinds[nkeep]][-1]
+    else:
+        lastind = goodinds[-1]
+
+    # Turning points: along-track peaks and troughs
+    peak_hi, __ = find_peaks(along[:nkeep], prominence=prominence)
+    peak_lo, __ = find_peaks(-along[:nkeep], prominence=prominence)
+    turninds = np.sort(np.concatenate([peak_hi, peak_lo])).astype(int)
+
+    endpts = np.unique(np.concatenate([[diveinds[0]], diveinds[turninds], [lastind]])).astype(int)
+    print('   Waypoint method: ' + str(len(endpts)-1) + ' section(s), turn prominence ' +
+          str(int(round(prominence))) + ' km')
+
+    return endpts
 
 
 # %%
@@ -1720,6 +1870,13 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
     transect_dir = os.path.join(transect_basedir,transect_id)
     
     [glider_info, gliderplot_info] = gliders_gen.load_glider_info_all(transect_id)
+
+    # Known waypoints of the transect line (None if there is no waypoint file);
+    # if present, they are used to find the section turning points
+    waypoint_info = gliders_gen.load_transect_waypoints(transect_id)
+    if waypoint_info is not None:
+        print('   Using the waypoints of line "' + str(waypoint_info.get('line')) +
+              '" to find the section turning points')
     
     successFlag = True
     
@@ -1802,7 +1959,7 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
                 # rebuild turning points instead of failing later in plotting.
                 if not turning_points_are_valid(data_coords):
                     print('   Loaded turning points are inconsistent; recalculating turning points')
-                    data_coords = calc_turning_points(data_coords, deployment_plotinfo, None)
+                    data_coords = calc_turning_points(data_coords, deployment_plotinfo, None, waypoint_info)
                 # Update the make_jsons_flag to indicate that a new
                 # json DOES NOT need to be made
                 make_jsons_flag = True # Keep it true for now
@@ -1838,7 +1995,7 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
 
 
                 data_coords = calc_turning_points(data_coords, deployment_plotinfo,
-                                                  prev_datacoords)
+                                                  prev_datacoords, waypoint_info)
                 
                 # Update the make_jsons_flag to indicate that a new
                 # json DOES need to be made
