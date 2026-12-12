@@ -1898,12 +1898,54 @@ def remove_missing_plot_variables(dep_plotinfo, dataset_vars):
 # %%
 
 
+def make_error_entry(stage, err, deployment, data_coords, sec_ind, startind, endind, varid=None):
+
+    """
+    Make the error report entry for an error that was caught while
+    plotting a section (the run continues). Call it inside the except block,
+    so that the traceback of the error is included.
+    """
+
+    entry = {'stage': stage,
+             'deployment_id': deployment['id'],
+             'dataset_id': deployment['dataset_id'],
+             'section_id': data_coords['section_id'][sec_ind],
+             'variable': varid,
+             'error': type(err).__name__ + ': ' + str(err),
+             'traceback': traceback.format_exc()}
+    try:
+        entry['section_times'] = (data_coords['ptime'][startind].strftime('%Y-%m-%dT%H:%M:%SZ') + ' to ' +
+                                  data_coords['ptime'][endind].strftime('%Y-%m-%dT%H:%M:%SZ'))
+        entry['section_orientation'] = data_coords['orientation'][sec_ind]
+    except Exception:
+        pass
+
+    return entry
+
+
+# %%
+
+
 def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments=False,
-                            missing_variables=None):
+                            missing_variables=None, run_report=None):
 
     # missing_variables: optional list; for each deployment with requested
     # variables that do not exist in ERDDAP, a dict with the deployment and
     # the missing variables is appended to it (used by main() to send an email)
+    #
+    # run_report: optional dict; filled in with what the run did, for the
+    # error email made by main() (build_plotting_error_report):
+    #   'deployments': one dict per deployment worked on (id, label, dataset_id,
+    #                  number of sections, status)
+    #   'current_deployment': the deployment being worked on (None when finished),
+    #                  i.e., the one that failed if an exception stops the run
+    #   'errors': errors that were caught (the run continued), with tracebacks
+    #   'warnings': other problems worth knowing about (e.g., sections with no data)
+    if run_report is None:
+        run_report = {}
+    for key in ['deployments', 'errors', 'warnings']:
+        run_report.setdefault(key, [])
+    run_report['current_deployment'] = None
     
     # run init_params.py to define all required parameters when new deployment added
     # load init_params.json file
@@ -1938,7 +1980,12 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
                         if glider_info['deployments'][ii]['id'] == deployment_id]
             if len(dep_inds) == 0:
                 print('   NOTE: Deployment ID "' + deployment_id + '" not found for transect ' + transect_id)
-                return
+                run_report['errors'].append({'stage': 'finding the requested deployment',
+                                             'error': 'Deployment ID "' + deployment_id +
+                                                      '" not found for transect ' + transect_id +
+                                                      '. Known IDs: ' +
+                                                      ', '.join([ii['id'] for ii in glider_info['deployments']])})
+                return False
     else:
         dep_inds = range(0,len(glider_info['deployments']))
 
@@ -1956,9 +2003,20 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
 
         if (deployment['plotting_active']) or (deployment_id is not None):
             
-            print('\n' + datetime.datetime.now().strftime('%Y-%b-%d %H:%M:%S') + 
-                  ' - Working on dataset ' + deployment['dataset_id'] + 
+            print('\n' + datetime.datetime.now().strftime('%Y-%b-%d %H:%M:%S') +
+                  ' - Working on dataset ' + deployment['dataset_id'] +
                   ': ' + deployment_plotinfo['label'])
+
+            # Keep track of the deployment for the error report
+            dep_report = {'id': deployment['id'],
+                          'label': deployment_plotinfo['label'],
+                          'dataset_id': deployment['dataset_id'],
+                          'deployment_active': deployment['deployment_active'],
+                          'n_sections': None,
+                          'status': 'started',
+                          'step': 'loading metadata from ERDDAP'}
+            run_report['deployments'].append(dep_report)
+            run_report['current_deployment'] = dep_report
 
             
             ####################################
@@ -1968,6 +2026,7 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
                                                                deployment['dataset_id'])
 
 
+            dep_report['step'] = 'checking the requested variables against ERDDAP'
             ####################################
             # Check that the requested variables
             # exist in the ERDDAP dataset; leave
@@ -1993,6 +2052,7 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
             ####################################
             # Load in positional data from ERDDAP
             ####################################
+            dep_report['step'] = 'loading the position data from ERDDAP'
             vars_to_get = deployment_plotinfo['dac_timelocdepth']
             df_pos = gliders_gen.load_erddap_gliderdata(deployment['dataset_id'], 
                                                         deployment['start_time'], 
@@ -2005,6 +2065,11 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
             # which will define the section
             # end points
             ####################################
+            if df_pos is None:
+                raise RuntimeError('No position data could be loaded from ERDDAP for dataset ' +
+                                   deployment['dataset_id'] + ' (' + deployment['start_time'] +
+                                   ' to ' + deployment['end_time'] + ')')
+            dep_report['step'] = 'finding the section turning points'
             data_coords = extract_position_variables(df_pos, deployment_plotinfo)
             if (not rebuild_deployments
                 and os.path.exists(os.path.join(outputpath, 
@@ -2067,6 +2132,8 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
                 make_jsons_flag = True
                 
             # Make the transect path plot
+            dep_report['n_sections'] = len(data_coords['segments'])
+            dep_report['step'] = 'making the transect path plot'
             print(datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S') + '   Begin making transect path plot' )
             make_output_folders(outputpath, transect_id, deployment_plotinfo['id'], data_coords['section_id'])
             make_transect_path_plot(outputpath, transect_id, 
@@ -2082,6 +2149,7 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
             
             if make_plots_flag:
                 print(datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S') + '   Begin making section plots')
+                dep_report['step'] = 'making the section plots'
                 
                 
                 # Make a copy of the existing folders to use as a backup
@@ -2117,6 +2185,13 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
                                                             vars_to_get)
                     if df is None or len(df) == 0:
                         print('No data found for section ' + str(ii) + ' of deployment ' + deployment['dataset_id'])
+                        run_report['warnings'].append({'deployment_id': deployment['id'],
+                                                       'dataset_id': deployment['dataset_id'],
+                                                       'section_id': data_coords['section_id'][ii],
+                                                       'message': 'No data could be loaded for the section (' +
+                                                                  data_coords['ptime'][startind].strftime('%Y-%m-%dT%H:%M:%SZ') + ' to ' +
+                                                                  data_coords['ptime'][endind].strftime('%Y-%m-%dT%H:%M:%SZ') +
+                                                                  '); its plots were not updated'})
                         continue
                     df = df.reset_index()
                     df = df[df['precise_time (UTC)'] <= data_coords['ptime'][endind]]
@@ -2150,11 +2225,19 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
                             except Exception as e:
                                 print(f'An error occurred while making section data json for section {ii} var {varid}')
                                 print(e)
+                                traceback.print_exc()
+                                run_report['errors'].append(make_error_entry(
+                                    'making the section data json', e, deployment, data_coords, ii,
+                                    startind, endind, varid))
                                 successFlag = False
                     except Exception as e:
                         
                         print('An error occurred while making section plots for section ' + str(ii))
                         print(e)
+                        traceback.print_exc()
+                        run_report['errors'].append(make_error_entry(
+                            'making the section plots', e, deployment, data_coords, ii,
+                            startind, endind))
                         
                         # If the sections were not successfully created, and a temp backup
                         # of the previously existing plots exists, then restore the
@@ -2198,6 +2281,7 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
             # and section_info json files for NVS #
             ####################################################
             if make_jsons_flag:
+                dep_report['step'] = 'saving deployment_info.json and section_info.json'
                 gliders_gen.save_deployment_info_jsons(outputpath, glider_info['transect']['id'],
                                                        deployment, deployment_plotinfo,
                                                        metadata, data_coords) 
@@ -2233,6 +2317,10 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
                 gliderplot_obj = Glider_Plotting_Json(json_obj=gliderplot_info)
                 gliders_gen.save_glider_info_all(glider_info['transect']['id'], 
                                                  glider_obj, gliderplot_obj)
+
+            dep_report['status'] = 'finished'
+            dep_report['step'] = None
+            run_report['current_deployment'] = None
             
             
 
@@ -2304,6 +2392,138 @@ def send_missing_variables_email(transect_id, missing_variables):
               user_info.get('email_toaddr', user_info['email_fromaddr']))
     except Exception as err:
         print('   Could not send the missing variables email: ' + str(err))
+
+
+# %%
+
+
+def build_plotting_error_report(transect_id, deployment_id, rebuild_deployments,
+                                run_report, run_start, fatal_error=None, fatal_traceback=None):
+
+    """
+    Build the subject and text of the plotting error email: what was run
+    and where, the error that stopped the run (if any) and the deployment
+    and step it happened in, the errors that were caught for single sections
+    (with tracebacks), warnings, and a summary of the deployments worked on.
+
+    Inputs: transect_id, deployment_id (-d option or None), rebuild_deployments,
+            run_report (dict filled in by make_plots_for_transect),
+            run_start (datetime the run started),
+            fatal_error/fatal_traceback (exception that stopped the run, if any)
+    Returns: subject, message text
+    """
+
+    import socket
+
+    errors = run_report.get('errors', [])
+    warnings_list = run_report.get('warnings', [])
+    deployments = run_report.get('deployments', [])
+    current = run_report.get('current_deployment')
+    erddap_url = 'https://gliders.ioos.us/erddap/tabledap/'
+    divider = '-' * 70
+
+    if fatal_error is not None:
+        subj = 'NVS Gliders Plotting Error for Transect ' + transect_id + ': run stopped'
+        if current is not None:
+            subj = subj + ' at ' + current['id']
+    else:
+        subj = ('NVS Gliders Plotting Error for Transect ' + transect_id + ': ' +
+                str(len(errors)) + ' error(s)')
+
+    lines = []
+    if fatal_error is not None:
+        lines += ['The plotting run for transect ' + transect_id + ' STOPPED because of an error.',
+                  'Deployments after the failing one were not plotted.']
+    else:
+        lines += ['The plotting run for transect ' + transect_id + ' finished, but ' +
+                  str(len(errors)) + ' error(s) occurred.',
+                  'The plots listed below were not updated; everything else was.']
+    lines += ['',
+              'Run details',
+              divider,
+              'Host:          ' + socket.gethostname(),
+              'Started:       ' + run_start.strftime('%Y-%m-%d %H:%M:%S'),
+              'Ended:         ' + datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+              'Command:       ' + ' '.join([os.path.basename(sys.executable)] + sys.argv),
+              'Deployment(s): ' + (deployment_id if deployment_id is not None else 'plotting-active deployments'),
+              'Rebuild:       ' + str(rebuild_deployments)]
+    if os.environ.get('GLIDERS_LOG_FILE'):
+        lines.append('Log file:      ' + os.environ['GLIDERS_LOG_FILE'])
+    lines.append('')
+
+    if fatal_error is not None:
+        lines += ['Error that stopped the run', divider]
+        if current is not None:
+            lines += ['Deployment:    ' + current['id'] + ' (' + current['label'] + ')',
+                      'Dataset ID:    ' + current['dataset_id'],
+                      'ERDDAP:        ' + erddap_url + current['dataset_id'] + '.html',
+                      'Step:          ' + str(current['step'])]
+        else:
+            lines.append('Not inside a deployment (e.g., loading or saving the transect jsons).')
+        lines += ['Error:         ' + type(fatal_error).__name__ + ': ' + str(fatal_error),
+                  '',
+                  'Traceback:',
+                  (fatal_traceback or '').rstrip(),
+                  '']
+
+    if len(errors) > 0:
+        lines += ['Errors caught during the run (the run continued)', divider]
+        for jj, err in enumerate(errors):
+            lines.append(str(jj+1) + '. While ' + err['stage'])
+            if err.get('deployment_id'):
+                lines += ['   Deployment:  ' + err['deployment_id'],
+                          '   Dataset ID:  ' + err['dataset_id']]
+            if err.get('section_id'):
+                lines.append('   Section:     ' + err['section_id'] +
+                             (' (' + err['section_times'] + ', ' +
+                              str(err.get('section_orientation')) + ')' if err.get('section_times') else ''))
+            if err.get('variable'):
+                lines.append('   Variable:    ' + err['variable'])
+            lines.append('   Error:       ' + err['error'])
+            if err.get('traceback'):
+                lines += ['   Traceback:'] + ['      ' + tbline for tbline in err['traceback'].rstrip().splitlines()]
+            lines.append('')
+
+    if len(warnings_list) > 0:
+        lines += ['Warnings', divider]
+        for warn in warnings_list:
+            lines.append('- ' + warn.get('deployment_id', '') + ' ' + warn.get('section_id', '') +
+                         ': ' + warn['message'])
+        lines.append('')
+
+    lines += ['Deployments worked on', divider]
+    if len(deployments) == 0:
+        lines.append('None')
+    for dep in deployments:
+        nerr = len([err for err in errors if err.get('deployment_id') == dep['id']])
+        lines.append('- ' + dep['id'] + ' (' + dep['label'] + ', ' +
+                     ('active' if dep['deployment_active'] else 'finished') + '): ' +
+                     ('STOPPED while ' + str(dep['step']) if dep['status'] != 'finished' else 'finished') +
+                     ', ' + (str(dep['n_sections']) if dep['n_sections'] is not None else '?') + ' section(s)' +
+                     (', ' + str(nerr) + ' error(s)' if nerr > 0 else ''))
+
+    return subj, '\n'.join(lines)
+
+
+def send_plotting_error_email(subj, msgtxt):
+
+    """
+    Email the plotting error report to the report recipient
+    ('email_toaddr' in user_info.json). A failure to send is printed.
+    """
+
+    try:
+        __, infodir, __ = gliders_gen.get_pathdirs()
+        with open(os.path.join(infodir, 'user_info.json'), 'r') as infofile:
+            user_info = json.load(infofile)
+        gliders_gen.send_emailreport(msgtxt=msgtxt, subj=subj,
+                                     fromaddr=user_info['email_fromaddr'], toaddr=user_info.get('email_toaddr', user_info['email_fromaddr']),
+                                     login=user_info['email_login'],
+                                     passwd=user_info['email_passwd'])
+        print('   Sent plotting error email to ' +
+              user_info.get('email_toaddr', user_info['email_fromaddr']))
+    except Exception as err:
+        print('   Could not send the plotting error email: ' + str(err))
 
 
 # %%
@@ -2392,10 +2612,12 @@ def main():
 
     #######################################
     # Make the plots for a defined transect
+    run_start = datetime.datetime.now()
+    run_report = {}
     try:
         missing_variables = []
         successFlag = make_plots_for_transect(transectName, deploymentName, rebuildFlag,
-                                              missing_variables)
+                                              missing_variables, run_report)
         print(datetime.datetime.now().strftime('%Y-%b-%d %H:%M:%S')
                   + ' - Processing for transect "' + transectName + '" complete.\n\n\n')
         if len(missing_variables) > 0:
@@ -2406,27 +2628,17 @@ def main():
         print(e)
         traceback.print_exc()
 
-        error_msg = "An error occured while making plots for transect " + transectName + ".\n\n" + "Error message:\n" + str(e)
-        error_sbj = "NVS Gliders Plotting Error for Transect " + transectName
-        __, infodir, __ = gliders_gen.get_pathdirs()
-        with open(os.path.join(infodir, 'user_info.json'), 'r') as infofile:
-            user_info = json.load(infofile)
-        gliders_gen.send_emailreport(msgtxt=error_msg, subj=error_sbj,
-                                     fromaddr=user_info['email_fromaddr'], toaddr=user_info.get('email_toaddr', user_info['email_fromaddr']),
-                                     login=user_info['email_login'],
-                                     passwd=user_info['email_passwd'])
+        error_sbj, error_msg = build_plotting_error_report(transectName, deploymentName, rebuildFlag,
+                                                           run_report, run_start,
+                                                           fatal_error=e,
+                                                           fatal_traceback=traceback.format_exc())
+        send_plotting_error_email(error_sbj, error_msg)
         sys.exit(2)
         
     if not(successFlag):
-        error_msg = "An error occured while making plots for transect " + transectName + ".\n\n" + "Please check the log for details."
-        error_sbj = "NVS Gliders Plotting Error for Transect " + transectName
-        __, infodir, __ = gliders_gen.get_pathdirs()
-        with open(os.path.join(infodir, 'user_info.json'), 'r') as infofile:
-            user_info = json.load(infofile)
-        gliders_gen.send_emailreport(msgtxt=error_msg, subj=error_sbj,
-                                     fromaddr=user_info['email_fromaddr'], toaddr=user_info.get('email_toaddr', user_info['email_fromaddr']),
-                                     login=user_info['email_login'],
-                                     passwd=user_info['email_passwd'])
+        error_sbj, error_msg = build_plotting_error_report(transectName, deploymentName, rebuildFlag,
+                                                           run_report, run_start)
+        send_plotting_error_email(error_sbj, error_msg)
         
     sys.exit(0)
 

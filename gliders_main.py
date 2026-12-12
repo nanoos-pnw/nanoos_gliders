@@ -14,7 +14,7 @@ def build_log_path(log_dir, prefix="gliders_main"):
     return os.path.join(log_dir, filename)
 
 
-def run_script(script_name, cmd, log_handle):
+def run_script(script_name, cmd, log_handle, env=None):
     start_time = datetime.datetime.now().strftime("%Y-%b-%d %H:%M:%S")
     header = f"\n=== Running {script_name} at {start_time} ===\n"
     print(header, end="")
@@ -26,6 +26,7 @@ def run_script(script_name, cmd, log_handle):
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        env=env,
     )
 
     if proc.stdout is not None:
@@ -107,13 +108,16 @@ def main():
 
     print(f"Log file: {log_path}")
 
+    # Tell the scripts where the log is, so their error emails can point to it
+    script_env = dict(os.environ, GLIDERS_LOG_FILE=os.path.abspath(log_path))
+
     with open(log_path, "w", encoding="utf-8") as log_handle:
         log_handle.write(f"Log started: {datetime.datetime.now().isoformat()}\n")
 
         if run_check:
             check_script = os.path.join(script_dir, "gliders_check_transect_deployments.py")
             check_cmd = [sys.executable, check_script, "-t", args.transect]
-            exit_code = run_script("gliders_check_transect_deployments", check_cmd, log_handle)
+            exit_code = run_script("gliders_check_transect_deployments", check_cmd, log_handle, script_env)
             if exit_code != 0:
                 sys.exit(exit_code)
 
@@ -124,7 +128,7 @@ def main():
                 plots_cmd.extend(["-d", args.deployment])
             if args.rebuild:
                 plots_cmd.append("--rebuild")
-            exit_code = run_script("gliders_make_plots", plots_cmd, log_handle)
+            exit_code = run_script("gliders_make_plots", plots_cmd, log_handle, script_env)
             if exit_code != 0:
                 sys.exit(exit_code)
 
