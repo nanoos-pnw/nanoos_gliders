@@ -411,6 +411,41 @@ def load_erddap_glider_metadata(transect_id, dataset_id):
 # %%
 
 
+def get_erddap_dataset_variables(dataset_id):
+
+    """
+    This function returns the names of all of the variables that exist
+    in a glider dataset on the glider DAC ERDDAP, read from the dataset's
+    info page. Returns None if the info page could not be loaded
+    (after several attempts), so the caller can skip any checks.
+
+    Input: dataset_id
+    """
+
+    e = ERDDAP(server='NGDAC')
+    e.protocol = 'tabledap'
+    e.response = 'csv'
+    e.dataset_id = dataset_id
+    info_url = e.get_info_url()
+
+    for attempt in range(0,3):
+        try:
+            info = pd.read_csv(info_url)
+            dataset_vars = info[info['Row Type'] == 'variable']['Variable Name'].tolist()
+            return dataset_vars
+        except Exception as err:
+            print('   ' + datetime.datetime.now().strftime('%H:%M:%S') +
+                  ': Attempt #' + str(attempt+1) + ' to load the variable list for ' +
+                  dataset_id + ' failed: ' + str(err))
+            if attempt < 2:
+                time.sleep(15)
+
+    return None
+
+
+# %%
+
+
 def load_erddap_gliderdata(dataset_id, datetime_start, datetime_end, dac_vars):
     
     ###############################################

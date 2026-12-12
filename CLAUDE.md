@@ -75,6 +75,11 @@ migrated with a local, git-ignored one-time script (`migrate_deployment_ids.py`)
   sample under two adjacent profiles).
 - `make_section_data_json` drops any point missing value/depth/lat/lon, so dives without a position are left
   out entirely; bathymetry depth defaults to 3000 m where GEBCO has no value.
+- Before plotting a deployment, its `dac_variables` are checked against the ERDDAP dataset's variable list
+  (`remove_missing_plot_variables`). Missing ones are dropped (with their `variables_*` entries) from a per-run
+  copy only — `glider_plottinginfo.json` is not changed — and `main()` emails `email_toaddr` the dataset and
+  missing fields (`send_missing_variables_email`; pass a list as `missing_variables` to collect them when
+  calling `make_plots_for_transect` directly, which sends no email).
 - `depthlimtransect` = `ceil(0.1*(geospatial_vertical_max + 5))/0.1` (deepest point + 5 m, rounded up to 10 m).
 - A transect's **first** deployment takes its map/depth limits and variable list from its own ERDDAP metadata;
   later deployments copy plot settings from the previous one. `variables_limits` are positional and must stay in

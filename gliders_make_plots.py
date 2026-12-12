@@ -18,6 +18,7 @@ import sys
 import getopt
 import gc
 import shutil
+import copy
 
 import matplotlib
 from matplotlib import pyplot as plt
@@ -1860,7 +1861,49 @@ def make_section_data_json(outputpath, transect_id, dep_plotinfo,
 # %%
 
 
-def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments=False):
+def remove_missing_plot_variables(dep_plotinfo, dataset_vars):
+
+    """
+    Check that all of the requested DAC variables ('dac_variables' in the
+    deployment plotting info) exist in the ERDDAP dataset. Any that do not
+    exist are removed, along with their entries in the variables_id/_label/
+    _units/_limits lists, from a COPY of the plotting info, which is only
+    used for the current run (glider_plottinginfo.json is not changed).
+
+    Inputs: dep_plotinfo (deployment plotting info),
+            dataset_vars (list of the variable names in the ERDDAP dataset)
+    Returns: the plotting info to use for this run, and the list of the
+             missing DAC variable names
+    """
+
+    missing_vars = [var for var in dep_plotinfo['dac_variables'] if var not in dataset_vars]
+    if len(missing_vars) == 0:
+        return dep_plotinfo, missing_vars
+
+    run_plotinfo = copy.deepcopy(dep_plotinfo)
+    run_plotinfo['dac_variables'] = [var for var in dep_plotinfo['dac_variables']
+                                     if var not in missing_vars]
+
+    # Find the plotting variable IDs (temp, sal, ...) of the missing variables
+    __, __, missing_varids, __ = gliders_gen.check_default_variable_names(missing_vars)
+    keepinds = [ii for ii in range(0,len(dep_plotinfo['variables_id']))
+                if dep_plotinfo['variables_id'][ii] not in missing_varids]
+    for key in ['variables_id', 'variables_label', 'variables_units', 'variables_limits']:
+        if key in dep_plotinfo:
+            run_plotinfo[key] = [dep_plotinfo[key][ii] for ii in keepinds]
+
+    return run_plotinfo, missing_vars
+
+
+# %%
+
+
+def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments=False,
+                            missing_variables=None):
+
+    # missing_variables: optional list; for each deployment with requested
+    # variables that do not exist in ERDDAP, a dict with the deployment and
+    # the missing variables is appended to it (used by main() to send an email)
     
     # run init_params.py to define all required parameters when new deployment added
     # load init_params.json file
@@ -1923,8 +1966,30 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
             ####################################
             metadata = gliders_gen.load_erddap_glider_metadata(glider_info['transect']['id'],
                                                                deployment['dataset_id'])
-            
-            
+
+
+            ####################################
+            # Check that the requested variables
+            # exist in the ERDDAP dataset; leave
+            # out any that do not for this run
+            ####################################
+            dataset_vars = gliders_gen.get_erddap_dataset_variables(deployment['dataset_id'])
+            if dataset_vars is None:
+                print('   Could not load the ERDDAP variable list; the requested variables are not checked')
+            else:
+                [deployment_plotinfo, missing_vars] = remove_missing_plot_variables(deployment_plotinfo,
+                                                                                   dataset_vars)
+                if len(missing_vars) > 0:
+                    print('   NOTE: Requested variable(s) not found in ERDDAP dataset ' +
+                          deployment['dataset_id'] + ': ' + ', '.join(missing_vars))
+                    print('   These are left out of the plots for this run')
+                    if missing_variables is not None:
+                        missing_variables.append({'dataset_id': deployment['dataset_id'],
+                                                  'deployment_id': deployment['id'],
+                                                  'deployment_label': deployment_plotinfo['label'],
+                                                  'missing_vars': missing_vars})
+
+
             ####################################
             # Load in positional data from ERDDAP
             ####################################
@@ -2202,6 +2267,48 @@ def make_plots_for_transect(transect_id, deployment_id=None, rebuild_deployments
 # %%
 
 
+def send_missing_variables_email(transect_id, missing_variables):
+
+    """
+    Email the report recipient ('email_toaddr' in user_info.json, the same
+    recipient as the error reports) which datasets are missing which of the
+    requested variables (from glider_plottinginfo.json). A failure to send
+    is printed, but does not stop the processing.
+
+    Inputs: transect_id, missing_variables (list of dicts from make_plots_for_transect)
+    """
+
+    msg_lines = ['Requested plotting variables were not found in the ERDDAP dataset(s) ' +
+                 'for transect ' + transect_id + '.',
+                 'They were left out of the plots for this run; the other variables were plotted.', '']
+    for item in missing_variables:
+        msg_lines += ['Dataset ID:        ' + item['dataset_id'],
+                      'Deployment:        ' + item['deployment_id'] + ' (' + item['deployment_label'] + ')',
+                      'Missing variables: ' + ', '.join(item['missing_vars']),
+                      'ERDDAP:            https://gliders.ioos.us/erddap/tabledap/' +
+                      item['dataset_id'] + '.html',
+                      '']
+    msg_lines += ['To stop these warnings, correct the "dac_variables" (and matching variables_* entries)',
+                  'for the deployment in glider_plottinginfo.json.']
+    msg_sbj = 'NVS Gliders Missing Variables for Transect ' + transect_id
+
+    try:
+        __, infodir, __ = gliders_gen.get_pathdirs()
+        with open(os.path.join(infodir, 'user_info.json'), 'r') as infofile:
+            user_info = json.load(infofile)
+        gliders_gen.send_emailreport(msgtxt='\n'.join(msg_lines), subj=msg_sbj,
+                                     fromaddr=user_info['email_fromaddr'], toaddr=user_info.get('email_toaddr', user_info['email_fromaddr']),
+                                     login=user_info['email_login'],
+                                     passwd=user_info['email_passwd'])
+        print('   Sent missing variables email to ' +
+              user_info.get('email_toaddr', user_info['email_fromaddr']))
+    except Exception as err:
+        print('   Could not send the missing variables email: ' + str(err))
+
+
+# %%
+
+
 def main():
     
     try:
@@ -2286,9 +2393,13 @@ def main():
     #######################################
     # Make the plots for a defined transect
     try:
-        successFlag = make_plots_for_transect(transectName, deploymentName, rebuildFlag)
-        print(datetime.datetime.now().strftime('%Y-%b-%d %H:%M:%S') 
+        missing_variables = []
+        successFlag = make_plots_for_transect(transectName, deploymentName, rebuildFlag,
+                                              missing_variables)
+        print(datetime.datetime.now().strftime('%Y-%b-%d %H:%M:%S')
                   + ' - Processing for transect "' + transectName + '" complete.\n\n\n')
+        if len(missing_variables) > 0:
+            send_missing_variables_email(transectName, missing_variables)
     except Exception as e:
         print('An error occured while making plots for transect ' + transectName)
         print('Error message:')
