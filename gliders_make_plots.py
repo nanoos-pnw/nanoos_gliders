@@ -1472,7 +1472,7 @@ def make_section_plots(outputpath, transect_id, transect_label, dep_plotinfo,
                 ax.fill_between(xvar,
                                 -data_coords['gliderdepths'][section_start:section_end+1],
                                 dep_plotinfo['depthlimtransect'][-1]*np.ones(len(xvar))+1,
-                                alpha=0.75, hatch='\\\//', color='none', 
+                                alpha=0.75, hatch='\\\\//', color='none', 
                                 edgecolor='silver', linewidth=0.5, linestyle='--')
             else:            
                 ax.plot(xvar,
